@@ -167,8 +167,11 @@ def tesseroid_gravity(
     cast = np.broadcast(*coordinates[:3])
     result = np.zeros(cast.size, dtype=dtype)
     # Convert coordinates, tesseroids and density to arrays
-    coordinates = tuple(np.atleast_1d(i).ravel() for i in coordinates[:3])
-    tesseroids = np.atleast_2d(tesseroids)
+    coordinates = tuple(
+        np.ascontiguousarray(np.atleast_1d(i).ravel(), dtype=np.float64)
+        for i in coordinates[:3]
+    )
+    tesseroids = np.ascontiguousarray(np.atleast_2d(tesseroids), dtype=np.float64)
     # Sanity checks for tesseroids and computation points
     if not disable_checks:
         tesseroids = _check_tesseroids(tesseroids)
@@ -178,7 +181,7 @@ def tesseroid_gravity(
         # Run density-based discretization on each tesseroid
         tesseroids = density_based_discretization(tesseroids, density)
     else:
-        density = np.atleast_1d(density).ravel()
+        density = np.ascontiguousarray(np.atleast_1d(density).ravel(), dtype=np.float64)
         if not disable_checks and density.size != tesseroids.shape[0]:
             raise ValueError(
                 f"Number of elements in density ({density.size}) "

@@ -199,10 +199,13 @@ def prism_gravity(
     # Figure out the shape and size of the output array
     cast = np.broadcast(*coordinates[:3])
     result = np.zeros(cast.size, dtype=dtype)
-    # Convert coordinates, prisms and density to arrays with proper shape
-    coordinates = tuple(np.atleast_1d(i).ravel() for i in coordinates[:3])
-    prisms = np.atleast_2d(prisms)
-    density = np.atleast_1d(density).ravel()
+    # Convert coordinates, prisms and density to float64 arrays with proper shape
+    coordinates = tuple(
+        np.ascontiguousarray(np.atleast_1d(i).ravel(), dtype=np.float64)
+        for i in coordinates[:3]
+    )
+    prisms = np.ascontiguousarray(np.atleast_2d(prisms), dtype=np.float64)
+    density = np.ascontiguousarray(np.atleast_1d(density).ravel(), dtype=np.float64)
     # Sanity checks
     if not disable_checks:
         if density.size != prisms.shape[0]:

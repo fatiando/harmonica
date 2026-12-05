@@ -234,10 +234,16 @@ def point_gravity(
     # Figure out the shape and size of the output array
     cast = np.broadcast(*coordinates[:3])
     result = np.zeros(cast.size, dtype=dtype)
-    # Prepare arrays to be passed to the jitted functions
-    coordinates = tuple(np.atleast_1d(i).ravel() for i in coordinates[:3])
-    points = tuple(np.atleast_1d(i).ravel() for i in points[:3])
-    masses = np.atleast_1d(masses).ravel()
+    # Prepare float64 arrays to be passed to the jitted functions
+    coordinates = tuple(
+        np.ascontiguousarray(np.atleast_1d(i).ravel(), dtype=np.float64)
+        for i in coordinates[:3]
+    )
+    points = tuple(
+        np.ascontiguousarray(np.atleast_1d(i).ravel(), dtype=np.float64)
+        for i in points[:3]
+    )
+    masses = np.ascontiguousarray(np.atleast_1d(masses).ravel(), dtype=np.float64)
     # Sanity checks
     if masses.size != points[0].size:
         raise ValueError(

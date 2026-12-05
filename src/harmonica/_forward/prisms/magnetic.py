@@ -107,10 +107,16 @@ def prism_magnetic(
         raise ValueError(msg)
     # Figure out the shape and size of the output array(s)
     cast = np.broadcast(*coordinates[:3])
-    # Convert coordinates, prisms and magnetization to arrays with proper shape
-    coordinates = tuple(np.atleast_1d(c).ravel() for c in coordinates[:3])
-    prisms = np.atleast_2d(prisms)
-    magnetization = tuple(np.atleast_1d(m).ravel() for m in magnetization)
+    # Convert coordinates, prisms and magnetization to float64 arrays with proper shape
+    coordinates = tuple(
+        np.ascontiguousarray(np.atleast_1d(c).ravel(), dtype=np.float64)
+        for c in coordinates[:3]
+    )
+    prisms = np.ascontiguousarray(np.atleast_2d(prisms), dtype=np.float64)
+    magnetization = tuple(
+        np.ascontiguousarray(np.atleast_1d(m).ravel(), dtype=np.float64)
+        for m in magnetization
+    )
     # Sanity checks
     if not disable_checks:
         _run_sanity_checks(prisms, magnetization)

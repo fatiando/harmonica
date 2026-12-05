@@ -104,10 +104,19 @@ def dipole_magnetic(
         raise ValueError(msg)
     # Figure out the shape and size of the output array(s)
     cast = np.broadcast(*coordinates[:3])
-    # Convert coordinates, dipoles and magnetic moments to arrays
-    coordinates = tuple(np.atleast_1d(i).ravel() for i in coordinates[:3])
-    dipoles = tuple(np.atleast_1d(i).ravel() for i in dipoles[:3])
-    magnetic_moments = tuple(np.atleast_1d(m).ravel() for m in magnetic_moments)
+    # Convert coordinates, dipoles and magnetic moments to float64 arrays
+    coordinates = tuple(
+        np.ascontiguousarray(np.atleast_1d(i).ravel(), dtype=np.float64)
+        for i in coordinates[:3]
+    )
+    dipoles = tuple(
+        np.ascontiguousarray(np.atleast_1d(i).ravel(), dtype=np.float64)
+        for i in dipoles[:3]
+    )
+    magnetic_moments = tuple(
+        np.ascontiguousarray(np.atleast_1d(m).ravel(), dtype=np.float64)
+        for m in magnetic_moments
+    )
     # Sanity checks
     if not disable_checks:
         _check_dipoles_and_magnetic_moments(dipoles, magnetic_moments)
