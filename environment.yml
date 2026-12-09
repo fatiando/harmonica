@@ -16,7 +16,7 @@ dependencies:
   - verde>=1.8.1
   - xarray
   - choclo>=0.1
-  - boule>=0.6
+  - boule>=0.7
   - bordado>=0.4.0
   # Optional requirements
   - pyvista
