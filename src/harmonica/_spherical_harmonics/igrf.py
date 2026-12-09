@@ -204,15 +204,17 @@ class IGRF14:
         The ellipsoid used to convert geodetic to geocentric spherical
         coordinates and convert the magnetic field vector from a geocentric
         spherical to a geodetic system. Default is ``boule.WGS84``.
+    download_url : str
+        The URL from which the coefficient file will be downloaded. Can be any
+        URL format supported by :func:`pooch.retrieve`.
+    file_hash : str
+        The hash of the coefficient file, used to check download integrity. The
+        string should follow the format required by :func:`pooch.retrieve`.
 
     Attributes
     ----------
     doi : str
         The DOI used to download the coefficient file.
-    file_name : str
-        The name of the coefficient file in the online archive.
-    hash : str
-        The hash of the coefficient file, used to check download integrity.
     reference_radius : float
         The reference radius used in the spherical harmonic expansion in
         meters.
@@ -279,8 +281,6 @@ class IGRF14:
     """
 
     doi = "10.5281/zenodo.14218973"
-    file_name = "igrf14coeffs.txt"
-    hash = "md5:3606931c15c9234d9ba8e2e91b729cb0"
     reference_radius = 6371.2e3
 
     def __init__(
@@ -289,6 +289,8 @@ class IGRF14:
         min_degree=1,
         max_degree=13,
         ellipsoid=boule.WGS84,
+        download_url="doi:10.5281/zenodo.14218973/igrf14coeffs.txt",
+        file_hash="md5:3606931c15c9234d9ba8e2e91b729cb0",
     ):
         if isinstance(date, str):
             self.date = dt.datetime.fromisoformat(date)
@@ -297,6 +299,8 @@ class IGRF14:
         self.max_degree = max_degree
         self.min_degree = min_degree
         self.ellipsoid = ellipsoid
+        self.download_url = download_url
+        self.file_hash = file_hash
         self._coefficients = None
 
     @property
@@ -321,9 +325,9 @@ class IGRF14:
             Path to the downloaded file on disk.
         """
         path = pooch.retrieve(
-            url=f"doi:{self.doi}/{self.file_name}",
+            url=self.download_url,
             path=get_harmonica_cache(),
-            known_hash=self.hash,
+            known_hash=self.file_hash,
         )
         return pathlib.Path(path)
 
