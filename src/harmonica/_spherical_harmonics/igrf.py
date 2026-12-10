@@ -381,8 +381,10 @@ class IGRF14:
         )
         b_vector = tuple(
             c.reshape(cast.shape)
-            for c in vector_spherical_to_geodetic(
-                latitude, latitude_sph, (b_east, b_north_sph, b_radial)
+            for c in self.ellipsoid.vector_spherical_to_geodetic(
+                (longitude, latitude_sph, radius),
+                (b_east, b_north_sph, b_radial),
+                coordinates_geodetic=(longitude, latitude, height),
             )
         )
         if n_data == 1:
@@ -473,8 +475,10 @@ class IGRF14:
             b_north_sph,
             b_radial,
         )
-        b_east, b_north, b_up = vector_spherical_to_geodetic(
-            latitude, latitude_sph, (b_east, b_north_sph, b_radial)
+        b_east, b_north, b_up = self.ellipsoid.vector_spherical_to_geodetic(
+            (longitude, latitude_sph, radius),
+            (b_east, b_north_sph, b_radial),
+            coordinates_geodetic=(longitude, latitude, height),
         )
         grid = vd.make_xarray_grid(
             (longitude, latitude, height),
@@ -533,34 +537,6 @@ class IGRF14:
             f"{self.date.isoformat()}"
         )
         return grid
-
-
-def vector_spherical_to_geodetic(latitude, latitude_spherical, vector):
-    """
-    Rotate a vector from a geocentric spherical to a geodetic system.
-
-    Parameters
-    ----------
-    latitude : float or array
-        The geodetic latitude of the vector in degrees.
-    latitude_spherical : float or array
-        The geocentric spherical latitude of the vector in degrees.
-    vector : tuple = (east, north, radial)
-        The 3 components of the vector along each of the spherical directions.
-
-    Returns
-    -------
-    vector : tuple = (east, north, up)
-        The 3 components of the rotated vector. The east component is
-        unchanged.
-    """
-    rotation_angle = np.radians(latitude_spherical - latitude)
-    cos = np.cos(rotation_angle)
-    sin = np.sin(rotation_angle)
-    east, north_sph, radial = vector
-    north = cos * north_sph + sin * radial
-    up = -sin * north_sph + cos * radial
-    return (east, north, up)
 
 
 @numba.jit(nopython=True, parallel=True)
