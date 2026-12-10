@@ -249,8 +249,8 @@ class IGRF14:
         min_degree=1,
         max_degree=13,
         ellipsoid=boule.WGS84,
-        download_url="https://github.com/fatiando-data/igrf14/releases/download/v1/igrf14.nc",
-        file_hash="md5:7e91434b7bdf437c467ae9238d92f731",
+        download_url="https://github.com/fatiando-data/igrf14/releases/download/v2/igrf14.nc",
+        file_hash="md5:15a7ac80f8d33c2b0e4295301cf3c56c",
     ):
         if isinstance(date, str):
             self.date = dt.datetime.fromisoformat(date)
