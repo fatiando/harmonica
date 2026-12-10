@@ -2,7 +2,8 @@ IGRF calculation
 ================
 
 The International Geomagnetic Reference Field (IGRF) is time-variable spherical
-harmonic model of the Earth's internal magnetic field [Alken2021]_ [IAGA2024]_.
+harmonic model of the Earth's internal magnetic field [Alken2021]_ [IAGA2024]_
+[Beggan2026]_.
 The model is released every 5 years and allows us to calculate the internal
 magnetic field from 1900 until 5 years after the latest release (based on
 predictions of the secular variation). Harmonica allows calculating the 14th
@@ -18,7 +19,7 @@ generation IGRF field with :class:`harmonica.IGRF14`. Here's how it works.
     # for sphinx-gallery to work means that fig.show won't display anything here
     # either.
     pygmt.set_display(method="notebook")
-    
+
 .. jupyter-execute::
 
    import datetime
