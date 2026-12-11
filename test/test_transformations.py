@@ -553,6 +553,19 @@ def test_reduction_to_pole_dim_names(sample_potential):
     reduction_to_pole(renamed_dims_grid, 60, 45, 60, 45)
 
 
+def test_reduction_to_pole_requires_magnetization_angles(sample_potential):
+    """
+    Test that the magnetization direction is a required argument.
+
+    The magnetization angles are required since #661, but the public signature
+    kept advertising them as optional and defaulting to the inducing field
+    angles. Calling the documented signature without them used to reach the
+    filter with ``None`` values and fail inside numpy.
+    """
+    with pytest.raises(TypeError, match="magnetization_inclination"):
+        reduction_to_pole(sample_potential, 60, 45)
+
+
 class TestTotalGradientAmplitude:
     """
     Test total_gradient_amplitude function.
