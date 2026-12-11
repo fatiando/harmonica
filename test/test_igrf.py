@@ -7,17 +7,16 @@
 """Test the IGRF results against the ones calculated by the BGS."""
 
 import datetime as dt
-import pathlib
 
 import bordado as bd
 import numpy as np
 import numpy.testing as npt
 import pytest
+import xarray as xr
 
 from harmonica._spherical_harmonics.igrf import (
     IGRF14,
     interpolate_coefficients,
-    load_igrf,
 )
 
 # IGRF14 values for the city of São Paulo.
@@ -126,24 +125,23 @@ IGRF_ADDIS_ABABA = [
 UTC = dt.UTC
 
 
-def test_igrf14__fetch_coefficients():
-    "Check that the coefficient file can be fetched from Zenodo"
-    assert IGRF14("2020-02-10")._fetch_coefficient_file().exists()
+def test_igrf14_download_coefficients():
+    "Check that the coefficient file can be fetched from GitHub"
+    assert IGRF14("2020-02-10").download_coefficients().exists()
 
 
-def test_load_igrf():
+def test_igrf14_load_coefficient_file():
     "Check if things read have the right shapes and sizes and some values"
-    years, g, h, _g_sv, _h_sv = load_igrf(
-        IGRF14("2020-02-10")._fetch_coefficient_file()
-    )
+    model = xr.load_dataset(IGRF14("2020-02-10").download_coefficients())
+    years, g, h = model.epoch.values, model.g.values, model.h.values
     assert years.size == 26
     npt.assert_allclose(years, np.arange(1900, 2026, 5))
     assert g.shape == (26, 14, 14)
     assert h.shape == (26, 14, 14)
-    # Check that the 0,0 g is zero for all dates
-    npt.assert_allclose(g[:, 0, 0], 0)
-    # Check that all h for m=0 is zero for all dates
-    npt.assert_allclose(h[:, :, 0], 0)
+    # Check that the 0,0 g is NaN for all dates
+    assert np.all(np.isnan(g[:, 0, 0]))
+    # Check that all h for m=0 is NaN for all dates
+    assert np.all(np.isnan(h[:, :, 0]))
     # Check a few values against values copied from the file
     npt.assert_allclose(g[0, 1, 0], -31543)
     npt.assert_allclose(g[0, 1, 1], -2298)
@@ -153,21 +151,21 @@ def test_load_igrf():
     npt.assert_allclose(h[12, 7, 1], -55)
 
 
-def test_load_igrf_file_not_found():
-    "Check if it fails when given a bad file name"
-    fname = "a-file-that-doesnt-exist.txt"
-    with pytest.raises(IOError, match=fname):
-        load_igrf(pathlib.Path(fname))
-
-
 @pytest.mark.parametrize("tzinfo", [UTC, None], ids=["tzinfo: UTC", "tzinfo: None"])
 def test_interpolate_coefficients(tzinfo):
     "Check that calculating on/close to epochs gives right coefficients"
-    years, g, h, g_sv, h_sv = load_igrf(IGRF14("2020-02-10")._fetch_coefficient_file())
+    model = xr.load_dataset(IGRF14("2020-02-10").download_coefficients())
+    years, g, h, g_sv, h_sv = (
+        model.epoch.values,
+        model.g.values,
+        model.h.values,
+        model.g_sv.values,
+        model.h_sv.values,
+    )
     for i, year in enumerate(years):
         g_date, h_date = interpolate_coefficients(
             dt.datetime(
-                year, month=1, day=1, hour=0, minute=1, second=0, tzinfo=tzinfo
+                int(year), month=1, day=1, hour=0, minute=1, second=0, tzinfo=tzinfo
             ),
             g.shape[1] - 1,
             years,
@@ -186,7 +184,14 @@ def test_interpolate_coefficients(tzinfo):
 def test_interpolate_coefficients_max_degree(tzinfo):
     "Check that the returned coefficients stop at the max degree"
     max_degree = 13
-    years, g, h, g_sv, h_sv = load_igrf(IGRF14("2020-02-10")._fetch_coefficient_file())
+    model = xr.load_dataset(IGRF14("2020-02-10").download_coefficients())
+    years, g, h, g_sv, h_sv = (
+        model.epoch.values,
+        model.g.values,
+        model.h.values,
+        model.g_sv.values,
+        model.h_sv.values,
+    )
     g_date, h_date = interpolate_coefficients(
         dt.datetime(
             year=2023, month=1, day=20, hour=0, minute=1, second=0, tzinfo=tzinfo
@@ -297,7 +302,14 @@ def test_interpolate_coefficients_on_dates_with_timezones():
     date_pt = dt.datetime(year=2020, month=4, day=15, hour=14 - 7, tzinfo=pt)
 
     # Compute cofficients for both dates
-    years, g, h, g_sv, h_sv = load_igrf(IGRF14("2020-04-15")._fetch_coefficient_file())
+    model = xr.load_dataset(IGRF14("2020-02-10").download_coefficients())
+    years, g, h, g_sv, h_sv = (
+        model.epoch.values,
+        model.g.values,
+        model.h.values,
+        model.g_sv.values,
+        model.h_sv.values,
+    )
     g_utc, h_utc = interpolate_coefficients(
         date_utc, g.shape[1] - 1, years, g, h, g_sv, h_sv
     )

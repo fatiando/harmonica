@@ -17,64 +17,11 @@ import numba
 import numpy as np
 import pooch
 import verde as vd
+import xarray as xr
 
 from .._utils import get_harmonica_cache
 from .._version import __version__
 from . import legendre
-
-
-def load_igrf(path):
-    """
-    Load the IGRF Gauss coefficients from the classic text format.
-
-    Parameters
-    ----------
-    path : :class:`pathlib.Path`
-        The path to the ``.txt`` file with the Gauss coefficients.
-
-    Returns
-    -------
-    years : 1d-array
-        The years for the knot points (epochs) of the time interpolation.
-    g, h : 3d-arrays
-        The Gauss coefficients g and h as they vary through time. The first
-        dimension is the epoch, the second is the degree n, and the third is
-        the order m. For example, ``g[1, 3, 2]`` is the g coefficient at the
-        second epoch for n=3 and m=2. At m > n, the coefficients are assigned
-        zero. Units are nT.
-    g_sv, h_sv : 2d-arrays
-        The secular variation estimation for the 2 Gauss coefficients after the
-        last epoch. The first dimension is the degree n and the second is the
-        order m. At m > n, the coefficients are assigned zero. Units are
-        nT/year.
-    """
-    with path.open() as input_file:
-        # Get rid of the comments and the first header line
-        for _ in range(3):
-            input_file.readline()
-        # Read the years
-        years_str = input_file.readline().split()[3:-1]
-        # The years all have .0 at the end and int doesn't like it.
-        years = np.array([int(y.split(".")[0]) for y in years_str], dtype="int")
-        # Initialize the storage arrays
-        max_degree = 13
-        coeffs = {
-            "g": np.zeros((years.size, max_degree + 1, max_degree + 1)),
-            "h": np.zeros((years.size, max_degree + 1, max_degree + 1)),
-            "g_sv": np.zeros((max_degree + 1, max_degree + 1)),
-            "h_sv": np.zeros((max_degree + 1, max_degree + 1)),
-        }
-        # Read the coefficients and the secular variation
-        for line in input_file:
-            parts = line.split()
-            key = parts[0].strip()
-            degree, order = (int(i) for i in parts[1:3])
-            coeffs[key][: years.size, degree, order] = np.fromiter(
-                parts[3:-1], dtype="float"
-            )
-            # Add secular variation to a different array
-            coeffs[key + "_sv"][degree, order] = float(parts[-1])
-    return years, coeffs["g"], coeffs["h"], coeffs["g_sv"], coeffs["h_sv"]
 
 
 def interpolate_coefficients(date, max_degree, years, g, h, g_sv, h_sv):
@@ -120,8 +67,9 @@ def interpolate_coefficients(date, max_degree, years, g, h, g_sv, h_sv):
         raise ValueError(message)
     # Find out which epoch is the last compatible one.
     index = int((date.year - years[0]) // 5)
+    epoch_year = int(years[index])
     start_of_epoch = dt.datetime(
-        year=years[index],
+        year=epoch_year,
         month=1,
         day=1,
         # Specify start of the year in UTC time if date has timezone information
@@ -129,8 +77,8 @@ def interpolate_coefficients(date, max_degree, years, g, h, g_sv, h_sv):
     )
     seconds_since_epoch = (date - start_of_epoch).total_seconds()
     epoch = (
-        dt.datetime(year=years[index] + 5, month=1, day=1)
-        - dt.datetime(year=years[index], month=1, day=1)
+        dt.datetime(year=epoch_year + 5, month=1, day=1)
+        - dt.datetime(year=epoch_year, month=1, day=1)
     ).total_seconds()
     year_in_seconds = 365.25 * 24 * 60 * 60
     g_date = np.zeros((max_degree + 1, max_degree + 1))
@@ -204,15 +152,16 @@ class IGRF14:
         The ellipsoid used to convert geodetic to geocentric spherical
         coordinates and convert the magnetic field vector from a geocentric
         spherical to a geodetic system. Default is ``boule.WGS84``.
+    download_url : str
+        The URL from which the coefficient file will be downloaded. Can be
+        any URL format supported by :func:`pooch.retrieve`. See below for the
+        required file format.
+    file_hash : str
+        The hash of the coefficient file, used to check download integrity. The
+        string should follow the format required by :func:`pooch.retrieve`.
 
     Attributes
     ----------
-    doi : str
-        The DOI used to download the coefficient file.
-    file_name : str
-        The name of the coefficient file in the online archive.
-    hash : str
-        The hash of the coefficient file, used to check download integrity.
     reference_radius : float
         The reference radius used in the spherical harmonic expansion in
         meters.
@@ -221,12 +170,6 @@ class IGRF14:
         coefficient is a 2d-array with shape ``(max_degree + 1, max_degree
         + 1)``. The degree n varies with rows and the order m varies with
         columns. The values where m > n are set to zero.
-
-    References
-    ----------
-    [Alken2021]_
-
-    [IAGA2024]_
 
     Notes
     -----
@@ -276,11 +219,28 @@ class IGRF14:
 
     in which :math:`\varphi` is the spherical latitude and :math:`\phi` is the
     geodetic latitude.
+
+    The model coefficient file required by this class should be in netCDF format
+    with the following data variables:
+
+    1. ``"g"``: The g Gauss coefficients in nT as a 3D array with dimensions
+       (epoch, degree, order).
+    2. ``"h"``: The h Gauss coefficients in nT as a 3D array with dimensions
+       (epoch, degree, order).
+    3. ``"g_sv"``: The secular variation of the g Gauss coefficients in nT/year
+       as a 2D array with dimensions (degree, order).
+    4. ``"h_sv"``: The secular variation of the h Gauss coefficients in nT/year
+       as a 2D array with dimensions (degree, order).
+
+    References
+    ----------
+    [Alken2021]_
+
+    [IAGA2024]_
+
+    [Beggan2026]_
     """
 
-    doi = "10.5281/zenodo.14218973"
-    file_name = "igrf14coeffs.txt"
-    hash = "md5:3606931c15c9234d9ba8e2e91b729cb0"
     reference_radius = 6371.2e3
 
     def __init__(
@@ -289,6 +249,8 @@ class IGRF14:
         min_degree=1,
         max_degree=13,
         ellipsoid=boule.WGS84,
+        download_url="https://github.com/fatiando-data/igrf14/releases/download/v2/igrf14.nc",
+        file_hash="md5:15a7ac80f8d33c2b0e4295301cf3c56c",
     ):
         if isinstance(date, str):
             self.date = dt.datetime.fromisoformat(date)
@@ -297,23 +259,32 @@ class IGRF14:
         self.max_degree = max_degree
         self.min_degree = min_degree
         self.ellipsoid = ellipsoid
+        self.download_url = download_url
+        self.file_hash = file_hash
         self._coefficients = None
 
     @property
     def coefficients(self):
         if self._coefficients is None:
+            model = xr.load_dataset(self.download_coefficients())
             self._coefficients = interpolate_coefficients(
-                self.date, self.max_degree, *load_igrf(self._fetch_coefficient_file())
+                self.date,
+                self.max_degree,
+                model.epoch.values,
+                model.g.values,
+                model.h.values,
+                model.g_sv.values,
+                model.h_sv.values,
             )
         return self._coefficients
 
-    def _fetch_coefficient_file(self):
+    def download_coefficients(self):
         """
-        Download the coefficient file and cache it locally.
+        Download the coefficient file in netCDF format and cache it locally.
 
-        Fetch it from an online source specified by the ``doi`` attribute of
-        this class. If the file was already downloaded, it won't be downloaded
-        again.
+        Fetch it from an online source specified by ``download_url`` attribute
+        of this class. If the file was already downloaded, it won't be
+        downloaded again.
 
         Returns
         -------
@@ -321,9 +292,9 @@ class IGRF14:
             Path to the downloaded file on disk.
         """
         path = pooch.retrieve(
-            url=f"doi:{self.doi}/{self.file_name}",
+            url=self.download_url,
             path=get_harmonica_cache(),
-            known_hash=self.hash,
+            known_hash=self.file_hash,
         )
         return pathlib.Path(path)
 
@@ -501,7 +472,7 @@ class IGRF14:
         )
         grid.attrs["units"] = "nT"
         grid.attrs["date"] = self.date.isoformat()
-        grid.attrs["references"] = f"https://doi.org/{self.doi}"
+        grid.attrs["references"] = "https://doi.org/10.5281/zenodo.14218973"
         grid.longitude.attrs["long_name"] = "longitude"
         grid.longitude.attrs["standard_name"] = "longitude"
         grid.longitude.attrs["units"] = "degrees_east"
@@ -586,22 +557,13 @@ def spherical_harmonics_magnetic_field(
         for n in range(min_degree, max_degree + 1):
             r_frac *= normalized_radius[i]
             for m in range(n + 1):
-                b_east[i] += (
-                    r_frac
-                    * (-m * g[n, m] * sin_mlon[m] + m * h[n, m] * cos_mlon[m])
-                    * p[n, m]
-                )
-                b_north_sph[i] += (
-                    r_frac
-                    * (g[n, m] * cos_mlon[m] + h[n, m] * sin_mlon[m])
-                    * p_deriv[n, m]
-                )
-                b_radial[i] += (
-                    (n + 1)
-                    * r_frac
-                    * (g[n, m] * cos_mlon[m] + h[n, m] * sin_mlon[m])
-                    * p[n, m]
-                )
+                b_east[i] += r_frac * -m * g[n, m] * sin_mlon[m] * p[n, m]
+                b_north_sph[i] += r_frac * g[n, m] * cos_mlon[m] * p_deriv[n, m]
+                b_radial[i] += (n + 1) * r_frac * g[n, m] * cos_mlon[m] * p[n, m]
+                if m > 0:
+                    b_east[i] += r_frac * m * h[n, m] * cos_mlon[m] * p[n, m]
+                    b_north_sph[i] += r_frac * h[n, m] * sin_mlon[m] * p_deriv[n, m]
+                    b_radial[i] += (n + 1) * r_frac * h[n, m] * sin_mlon[m] * p[n, m]
         # The east component is singular at the poles. Set it to zero if close
         # to the poles to avoid this.
         if abs(sin_colat) < 1e-10:
@@ -661,22 +623,21 @@ def spherical_harmonics_magnetic_field_grid(
             for n in range(min_degree, max_degree + 1):
                 r_frac *= normalized_radius[i, j]
                 for m in range(n + 1):
-                    b_east[i, j] += (
-                        r_frac
-                        * (-m * g[n, m] * sin_mlon[j, m] + m * h[n, m] * cos_mlon[j, m])
-                        * p[n, m]
-                    )
+                    b_east[i, j] += r_frac * -m * g[n, m] * sin_mlon[j, m] * p[n, m]
                     b_north_sph[i, j] += (
-                        r_frac
-                        * (g[n, m] * cos_mlon[j, m] + h[n, m] * sin_mlon[j, m])
-                        * p_deriv[n, m]
+                        r_frac * g[n, m] * cos_mlon[j, m] * p_deriv[n, m]
                     )
                     b_radial[i, j] += (
-                        (n + 1)
-                        * r_frac
-                        * (g[n, m] * cos_mlon[j, m] + h[n, m] * sin_mlon[j, m])
-                        * p[n, m]
+                        (n + 1) * r_frac * g[n, m] * cos_mlon[j, m] * p[n, m]
                     )
+                    if m > 0:
+                        b_east[i, j] += r_frac * m * h[n, m] * cos_mlon[j, m] * p[n, m]
+                        b_north_sph[i, j] += (
+                            r_frac * h[n, m] * sin_mlon[j, m] * p_deriv[n, m]
+                        )
+                        b_radial[i, j] += (
+                            (n + 1) * r_frac * h[n, m] * sin_mlon[j, m] * p[n, m]
+                        )
             # The east component is singular at the poles. Set it to zero if close
             # to the poles to avoid this.
             if abs(sin_colat) < 1e-10:
