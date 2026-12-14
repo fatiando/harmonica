@@ -11,6 +11,10 @@ harmonica.EquivalentSourcesSph
 
 
 
+.. automethod:: EquivalentSourcesSph.estimate_required_memory
+
+
+
 .. automethod:: EquivalentSourcesSph.filter
 
 
