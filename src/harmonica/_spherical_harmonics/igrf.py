@@ -13,6 +13,7 @@ import pathlib
 
 import bordado as bd
 import boule
+import choclo as cl
 import numba
 import numpy as np
 import pooch
@@ -21,7 +22,6 @@ import xarray as xr
 
 from .._utils import get_harmonica_cache
 from .._version import __version__
-from . import legendre
 
 
 def interpolate_coefficients(date, max_degree, years, g, h, g_sv, h_sv):
@@ -205,8 +205,9 @@ class IGRF14:
     :math:`r` is the radius coordinate, :math:`\theta` is the colatitude,
     :math:`\lambda` is the longitude, :math:`n` is the degree, :math:`m` is the
     order, :math:`P_n^m` are `associated Legendre functions
-    <https://en.wikipedia.org/wiki/Associated_Legendre_polynomials>`__, and
-    :math:`g_n^m` and  :math:`h_n^m` are the Gauss coefficients.
+    <https://en.wikipedia.org/wiki/Associated_Legendre_polynomials>`__
+    (calculated using :mod:`choclo.legendre`), and :math:`g_n^m` and
+    :math:`h_n^m` are the Gauss coefficients.
 
     The vector is converted to a geodetic system (longitude, latitude,
     height/upward) using the following rotation:
@@ -534,8 +535,8 @@ def spherical_harmonics_magnetic_field(
         # for low degree so not a huge time sink.
         p = np.empty_like(g)
         p_deriv = np.empty_like(g)
-        legendre.associated_legendre_schmidt(cos_colat, max_degree, p)
-        legendre.associated_legendre_schmidt_derivative(max_degree, p, p_deriv)
+        cl.legendre.associated_function_schmidt(cos_colat, max_degree, p)
+        cl.legendre.associated_function_schmidt_derivative(max_degree, p, p_deriv)
         # Pre-compute the sin and cos of longitude to avoid repeated
         # computation for every value of n. Use the recursive Chebyshev method
         # to calculate sin/cos(m lon) to save running trig functions. This
@@ -616,8 +617,8 @@ def spherical_harmonics_magnetic_field_grid(
         # per thread caused a slow down as well.
         p = np.empty_like(g)
         p_deriv = np.empty_like(g)
-        legendre.associated_legendre_schmidt(cos_colat, max_degree, p)
-        legendre.associated_legendre_schmidt_derivative(max_degree, p, p_deriv)
+        cl.legendre.associated_function_schmidt(cos_colat, max_degree, p)
+        cl.legendre.associated_function_schmidt_derivative(max_degree, p, p_deriv)
         for j in range(n_lon):
             r_frac = normalized_radius[i, j] ** (min_degree - 1 + 2)
             for n in range(min_degree, max_degree + 1):
