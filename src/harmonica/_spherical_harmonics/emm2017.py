@@ -27,7 +27,9 @@ from .magnetic import (
 from .utils import calculate_ideal_spacing
 
 
-def interpolate_coefficients(date, max_degree, years, g_core, h_core, g_sv, h_sv, g_crust, h_crust):
+def interpolate_coefficients(
+    date, max_degree, years, g_core, h_core, g_sv, h_sv, g_crust, h_crust
+):
     """
     Interpolate the Gauss coefficients to the given date.
 
@@ -226,8 +228,10 @@ class EMM2017:
     def __init__(
         self,
         date,
+        *,
         min_degree=1,
         max_degree=790,
+        lowpass_width="default",
         ellipsoid=boule.WGS84,
         download_url="https://github.com/fatiando-data/emm2017/releases/download/v1/emm2017.nc",
         file_hash="md5:451aba573a42355c90bbfe67f6a67f79",
@@ -238,6 +242,19 @@ class EMM2017:
             self.date = date
         self.max_degree = max_degree
         self.min_degree = min_degree
+        if isinstance(lowpass_width, str):
+            if lowpass_width == "default":
+                # 35% of the maximum degree seems to work well for most cases we
+                # tested so it's a sensible default
+                self.lowpass_width = int(np.round(0.35 * max_degree))
+            else:
+                message = (
+                    f"Invalid lowpass filter width '{lowpass_width}'. "
+                    "Should be 'default' or a positive integer."
+                )
+                raise ValueError(message)
+        else:
+            self.lowpass_width = lowpass_width
         self.ellipsoid = ellipsoid
         self.download_url = download_url
         self.file_hash = file_hash
@@ -247,7 +264,7 @@ class EMM2017:
     def coefficients(self):
         if self._coefficients is None:
             model = xr.load_dataset(self.download_coefficients())
-            self._coefficients = interpolate_coefficients(
+            g, h = interpolate_coefficients(
                 self.date,
                 self.max_degree,
                 model.epoch.values,
@@ -258,6 +275,12 @@ class EMM2017:
                 model.g_crust.values,
                 model.h_crust.values,
             )
+            if self.lowpass_width:
+                x = np.linspace(0, 1, self.lowpass_width)
+                filter = (x**4 - 2 * x**2 + 1)[:, np.newaxis]
+                g[-self.lowpass_width :, :] *= filter
+                h[-self.lowpass_width :, :] *= filter
+            self._coefficients = g, h
         return self._coefficients
 
     def download_coefficients(self):

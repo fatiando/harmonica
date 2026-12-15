@@ -228,6 +228,7 @@ class IGRF14:
     def __init__(
         self,
         date,
+        *,
         min_degree=1,
         max_degree=13,
         ellipsoid=boule.WGS84,
