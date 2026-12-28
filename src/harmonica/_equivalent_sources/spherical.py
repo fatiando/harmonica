@@ -14,9 +14,9 @@ import bordado as bd
 import numba
 import numpy as np
 import verde.base as vdb
+from choclo.distance import distance_spherical
 from sklearn.utils.validation import check_is_fitted
 
-from .._forward.utils import distance_spherical
 from .utils import (
     jacobian_numba_parallel,
     jacobian_numba_serial,
@@ -419,6 +419,6 @@ def greens_func_spherical(
     Uses Numba to speed up things.
     """
     distance = distance_spherical(
-        (longitude, latitude, radius), (point_longitude, point_latitude, point_radius)
+        longitude, latitude, radius, point_longitude, point_latitude, point_radius
     )
     return 1 / distance

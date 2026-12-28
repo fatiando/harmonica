@@ -11,6 +11,7 @@ Forward modelling for point masses.
 import numba
 import numpy as np
 from choclo.constants import GRAVITATIONAL_CONST
+from choclo.distance import distance_spherical_core
 from choclo.point import (
     gravity_e,
     gravity_ee,
@@ -24,7 +25,7 @@ from choclo.point import (
     gravity_uu,
 )
 
-from .utils import check_coordinate_system, distance_spherical_core
+from .utils import check_coordinate_system
 
 
 def point_gravity(

@@ -15,6 +15,7 @@ import bordado as bd
 import numpy as np
 import numpy.testing as npt
 import pytest
+from choclo.distance import distance_cartesian
 from choclo.point import (
     gravity_e,
     gravity_ee,
@@ -29,7 +30,6 @@ from choclo.point import (
 )
 
 from harmonica._forward.point import point_gravity
-from harmonica._forward.utils import distance_cartesian
 from harmonica.constants import GRAVITATIONAL_CONST
 
 from .utils import run_only_with_numba
@@ -267,7 +267,7 @@ def acceleration_finite_differences(coordinates, point, mass, field, delta=0.05)
     if field == "g_z":
         finite_diff *= -1
     # Compute the bounding error of the approximation
-    distance = distance_cartesian(coordinates, point)
+    distance = distance_cartesian(*coordinates, *point)
     relative_error = 3 / 2 * (delta / distance) ** 2
     return finite_diff, relative_error
 
@@ -621,7 +621,7 @@ def tensor_finite_differences(coordinates, point, mass, field, delta=0.05):
     if direction_i == "z" or direction_j == "z":
         finite_diff *= -1
     # Compute the bounding error of the approximation
-    distance = distance_cartesian(coordinates, point)
+    distance = distance_cartesian(*coordinates, *point)
     relative_error = 6 * (delta / distance) ** 2
     return finite_diff, relative_error
 

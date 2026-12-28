@@ -17,9 +17,9 @@ import numba
 import numpy as np
 import verde as vd
 import verde.base as vdb
+from choclo.distance import distance_cartesian
 from sklearn.utils.validation import check_is_fitted
 
-from .._forward.utils import distance_cartesian
 from .utils import (
     cast_fit_input,
     jacobian_numba_parallel,
@@ -639,6 +639,6 @@ def greens_func_cartesian(east, north, upward, point_east, point_north, point_up
     Uses Numba to speed up things.
     """
     distance = distance_cartesian(
-        (east, north, upward), (point_east, point_north, point_upward)
+        east, north, upward, point_east, point_north, point_upward
     )
     return 1 / distance

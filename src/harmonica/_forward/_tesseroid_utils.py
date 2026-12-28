@@ -10,9 +10,8 @@ Utils functions for tesseroid forward modelling.
 
 import numba
 import numpy as np
+from choclo.distance import distance_spherical
 from numpy.polynomial.legendre import leggauss
-
-from .utils import distance_spherical
 
 
 @numba.jit(nopython=True)
@@ -286,7 +285,10 @@ def _distance_tesseroid_point(coordinates, tesseroid):
     latitude_p = (s + n) / 2
     radius_p = (bottom + top) / 2
     # Get distance between computation point and tesseroid center
-    distance = distance_spherical(coordinates, (longitude_p, latitude_p, radius_p))
+    longitude, latitude, radius = coordinates[:]
+    distance = distance_spherical(
+        longitude, latitude, radius, longitude_p, latitude_p, radius_p
+    )
     return distance
 
 
